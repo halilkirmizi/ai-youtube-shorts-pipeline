@@ -1,58 +1,64 @@
-# Kültürel AI Agent — Content Strategy
+# AI-Powered YouTube Shorts Pipeline
 
-Faceless, analytical YouTube Shorts, produced end-to-end by one command.
+An end-to-end Python pipeline that turns a topic, a trending news item or a long-form video into a finished, captioned YouTube Short — and publishes it — with a single command.
 
-## Channel direction (2026-07-14 diagnosis — analytics-backed)
+Built as a personal project to practise applied ML engineering: combining LLMs, speech models and computer vision into a tested, modular production system, and closing the loop with real performance data.
 
-The channel is **not** flagged or shadowbanned (old Short: 1,291 views from feed;
-distribution is active). The problem was **audience fit**:
+## What it does
 
-- **Football news Shorts = the channel's worst content** (~5 views, ~0% CTR).
-  Wrong audience — the channel is labeled with `truth`-seeking viewers.
-- **Winning lane: CIA / whistleblower / truth / unsolved mystery / declassified**
-  (CTR 3.9–5.3%, retention 22–29% — 2–3x football).
-
-**Rule of thumb:** default new content to the truth/mystery lane. If a trending
-(football or other) topic is wanted, **bridge it** — find its hidden-story /
-conspiracy / mystery angle (e.g. 1966 "Animals" origin story, ArgenFIFA) rather
-than reporting the news straight. A topic that can't be bridged is probably the
-wrong video. See the `kulturel-video` skill for the full pre-production checklist.
-
-## Format history (why we got here)
-
-1. **Clip-extraction / talking-head** (Jun) → died on retention (~5s avg view,
-   0.1%): the first 1–5 seconds never paid off the title's promise.
-2. **Faceless news** (`--news`, Jul 11) → production format works (script → TTS
-   or own voice → license-safe b-roll + CC photos → kinetic captions → music),
-   but *football* topics underperform (wrong audience).
-3. **Truth/mystery pivot** (Jul 14) → same production machine, winning topics.
-
-## Hard rules (unchanged)
-
-- **Demonetization-safe:** no broadcast footage ever (Content ID — a single
-  second is claimed). License-safe stock + CC/PD photos + self-made cards +
-  original commentary. AI voice alone does not flag a channel.
-- **Publish only at peak slots — 12:00 / 18:00 (local),** always scheduled via
-  `--publish-at` / `next_publish_slot()`. Never dead hours.
-- **Same-day rule:** event-tied Shorts (match results, breaking news) go stale
-  in hours — render + upload the same day or don't start. Evergreen/mystery
-  framing survives longer.
-- Hook in the first second; the title must not promise visuals the video can't show.
-
-## Produce a video
-
-```bash
-python main.py --news "<topic>" [--upload]                    # LLM script
-python main.py --news-script news_scripts/<x>.json [--upload]  # your own script
-python main.py --news-trend [--upload]                         # auto topic (RSS)
+```
+topic / trending news / YouTube URL
+        │
+        ├─ ingest ............ yt-dlp download, RSS trend detection
+        ├─ transcribe ........ faster-whisper (PyTorch), word-level timestamps
+        ├─ script & score .... LLMs (Llama 3.3 70B via Groq, Anthropic Claude)
+        │                       – generate scripts for news-style Shorts
+        │                       – score candidate clips on curiosity, emotional relevance,
+        │                         educational value and narrative completeness
+        ├─ edit .............. OpenCV reframing to 9:16, FFmpeg montage,
+        │                       word-level karaoke captions, TTS voice-over (edge-tts), audio mix
+        ├─ risk check ........ rule-based demonetization / copyright risk report
+        ├─ publish ........... YouTube Data API v3 (OAuth), scheduled to peak time slots
+        └─ learn ............. YouTube Analytics API → per-video diagnosis (CTR, retention,
+                                traffic sources) → feeds back into clip-scoring weights
 ```
 
-Requires `PIXABAY_API_KEY` in `.env`. Details: `WORKFLOW.md`.
-The legacy clip-extraction pipeline (YouTube URL → clips) still works but is
-not the channel's direction.
+## Results
 
-## Next
+Channel analytics were used to diagnose and fix underperformance: the first content direction averaged ~0% click-through rate, and after a data-driven pivot new videos reached **3.9–5.3% CTR and 2–3× higher retention**.
 
-First truth/mystery-lane video (concrete topic TBD) · wire news videos into the
-analytics/learning loop · beat-timing + visual-provenance as a pipeline option
-(currently a hand-built script for top-quality videos).
+## Tech stack
+
+- **Language & testing:** Python 3, pytest (20+ test modules)
+- **ML / AI:** faster-whisper (PyTorch), Llama 3.3 70B (Groq API), Anthropic Claude API
+- **Computer vision & media:** OpenCV, FFmpeg, edge-tts
+- **APIs & data:** YouTube Data API v3, YouTube Analytics API, OAuth 2.0, RSS parsing
+- **Engineering:** modular architecture (`ingest/`, `analysis/`, `editing/`, `upload/`, `core/`), state tracking, config validation
+
+## Project structure
+
+```
+main.py            CLI entry point
+core/              pipeline orchestration, config, state, learning loop
+ingest/            video download
+analysis/          transcription, LLM scripting & clip scoring, trend detection,
+                   reframing, TTS, analytics, demonetization risk
+editing/           FFmpeg command builder, captions, overlays, audio, montage
+upload/            YouTube upload
+tests/             unit and integration tests
+```
+
+## Usage
+
+```bash
+pip install -r requirements.txt
+cp .env.template .env        # add API keys (Groq, Anthropic, Pixabay, YouTube OAuth)
+
+python main.py --news "<topic>"            # LLM-written script → finished Short
+python main.py --news-trend                # pick a trending topic automatically
+python main.py --news "<topic>" --upload   # render and publish
+```
+
+## Author
+
+Ibrahim Halil Kırmızı — MSc Applied Data Science & AI, HSLU (Lucerne)
